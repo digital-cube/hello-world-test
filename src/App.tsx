@@ -1,4 +1,4 @@
-const year: number = "2026";
+const year = new Date().getFullYear();
 
 export function App() {
   return (
