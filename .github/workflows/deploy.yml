@@ -32,19 +32,37 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    env:
+      SITE_URL: https://hello-world-test.demo.thilo-ai.com
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: site
           path: dist
-      # A stand-in: nothing is copied anywhere until the demo machine exists.
-      # .github/deploy-outcome holds `success` or `failure` and decides how it ends.
-      - name: Deploy the site (stand-in)
+      - name: Copy the site to the server
+        env:
+          JUMP_KEY: ${{ secrets.DEPLOY_JUMP_KEY }}
+          APP_KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          echo "Stand-in deploy of $GITHUB_SHA"
-          ls -R dist
-          sleep 45
-          outcome="$(cat .github/deploy-outcome)"
-          echo "Requested outcome: $outcome"
-          test "$outcome" = success
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$JUMP_KEY" > ~/.ssh/jump
+          printf '%s\n' "$APP_KEY" > ~/.ssh/app
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'CONFIG'
+          Host jumper
+            HostName 65.108.45.136
+            User insider
+            IdentityFile ~/.ssh/jump
+            IdentitiesOnly yes
+          Host demo
+            HostName 192.168.124.63
+            User deploy
+            ProxyJump jumper
+            IdentityFile ~/.ssh/app
+            IdentitiesOnly yes
+          CONFIG
+          rsync -rtz --delete --itemize-changes dist/ demo:/
+      - name: Check that the site is the one just built
+        run: curl -fsS --retry 5 --retry-all-errors "$SITE_URL/" | cmp - dist/index.html
