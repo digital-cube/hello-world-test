@@ -2,13 +2,13 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [other-branch]
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy
+  group: deploy-other-branch
   cancel-in-progress: false
 
 jobs:
