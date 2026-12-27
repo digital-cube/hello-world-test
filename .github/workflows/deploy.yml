@@ -1,0 +1,50 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the site
+        run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      # A stand-in: nothing is copied anywhere until the demo machine exists.
+      # .github/deploy-outcome holds `success` or `failure` and decides how it ends.
+      - name: Deploy the site (stand-in)
+        run: |
+          echo "Stand-in deploy of $GITHUB_SHA"
+          ls -R dist
+          sleep 45
+          outcome="$(cat .github/deploy-outcome)"
+          echo "Requested outcome: $outcome"
+          test "$outcome" = success
